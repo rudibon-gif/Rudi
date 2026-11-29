@@ -1,0 +1,2022 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Balap Edukasi: Mobil Sport Dikejar Polisi</title>
+  <!-- Tailwind CSS untuk UI modern & responsif -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Three.js r128 via CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <!-- Google Fonts: Fredoka & Plus Jakarta Sans untuk nuansa game edukasi yang cerah dan tegas -->
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
+    }
+
+    body, html {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      background-color: #0f172a;
+    }
+
+    .font-game {
+      font-family: 'Fredoka', sans-serif;
+    }
+
+    #game-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      z-index: 1;
+    }
+
+    /* Efek Tombol 3D Arcade */
+    .btn-arcade {
+      transition: transform 0.12s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.12s ease, filter 0.15s ease;
+    }
+    .btn-arcade:hover {
+      filter: brightness(1.06);
+      transform: translateY(-2px);
+    }
+    .btn-arcade:active {
+      transform: translateY(3px);
+      box-shadow: 0 2px 0 rgba(0, 0, 0, 0.35) !important;
+    }
+
+    /* Animasi sirine merah biru pada badge */
+    @keyframes sirenPulse {
+      0%, 100% { box-shadow: 0 0 18px rgba(239, 68, 68, 0.85), inset 0 0 8px rgba(239, 68, 68, 0.6); border-color: #ef4444; }
+      50% { box-shadow: 0 0 18px rgba(59, 130, 246, 0.85), inset 0 0 8px rgba(59, 130, 246, 0.6); border-color: #3b82f6; }
+    }
+    .siren-glow {
+      animation: sirenPulse 0.7s infinite alternate;
+    }
+
+    /* Animasi mengambang */
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-7px); }
+    }
+    .animate-float {
+      animation: floatSlow 2.6s ease-in-out infinite;
+    }
+
+    /* Animasi Konfeti untuk Layar Kemenangan */
+    .confetti-piece {
+      position: absolute;
+      width: 10px;
+      height: 16px;
+      top: -20px;
+      opacity: 0.9;
+      animation: confettiFall linear forwards;
+    }
+    @keyframes confettiFall {
+      to {
+        transform: translateY(110vh) rotate(720deg);
+      }
+    }
+
+    /* Efek layar bahaya saat polisi sangat dekat */
+    @keyframes dangerVignette {
+      0%, 100% { box-shadow: inset 0 0 60px rgba(239, 68, 68, 0.0); }
+      50% { box-shadow: inset 0 0 90px rgba(239, 68, 68, 0.55); }
+    }
+    .danger-screen {
+      animation: dangerVignette 0.55s infinite;
+    }
+
+    /* Custom scrollbar untuk modal petunjuk */
+    ::-webkit-scrollbar {
+      width: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.4);
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.5);
+      border-radius: 999px;
+    }
+  </style>
+</head>
+<body class="text-white">
+
+  <!-- Canvas Utama Three.js -->
+  <canvas id="game-canvas"></canvas>
+
+  <!-- Vignette Peringatan Jarak Polisi & Efek Turbo -->
+  <div id="screen-fx-overlay" class="fixed inset-0 pointer-events-none z-10 transition-all duration-300"></div>
+
+  <!-- Tombol Kontrol Audio Global (Pojok Kanan Atas) -->
+  <div class="fixed top-3 right-3 sm:top-4 sm:right-4 z-50 flex items-center gap-2">
+    <button id="btn-audio-toggle" onclick="toggleAudio()" title="Suara On/Off"
+      class="btn-arcade bg-slate-900/80 hover:bg-slate-800 backdrop-blur-md border-2 border-slate-600/80 text-white p-2.5 sm:p-3 rounded-2xl shadow-lg flex items-center justify-center">
+      <!-- Ikon Speaker Aktif -->
+      <svg id="icon-sound-on" class="w-5 h-5 sm:w-6 sm:h-6 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5z" />
+        <path stroke-linecap="round" stroke-linejoin="round" d="M15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14" />
+      </svg>
+      <!-- Ikon Speaker Mute -->
+      <svg id="icon-sound-off" class="w-5 h-5 sm:w-6 sm:h-6 text-rose-400 hidden" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM23 9l-6 6M17 9l6 6" />
+      </svg>
+    </button>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- SCENE 1: SPLASH SCREEN (TITLE SCREEN)                                 -->
+  <!-- ===================================================================== -->
+  <div id="scene-splash" class="fixed inset-0 z-20 flex flex-col items-center justify-between p-5 sm:p-8 bg-gradient-to-b from-slate-950/65 via-slate-900/30 to-slate-950/80">
+    <!-- Header Badge -->
+    <div class="mt-2 sm:mt-4 flex flex-col items-center text-center">
+      <div class="siren-glow inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-slate-900/90 border-2 text-xs sm:text-sm font-extrabold tracking-wider uppercase text-amber-300 shadow-lg mb-3">
+        <span>🚨</span>
+        <span>Edisi Edukasi Olahraga Bulu Tangkis</span>
+        <span>🏸</span>
+      </div>
+    </div>
+
+    <!-- Judul Utama Game -->
+    <div class="flex flex-col items-center text-center max-w-3xl mx-auto my-auto animate-float">
+      <div class="inline-flex items-center justify-center w-16 h-16 sm:w-20 sm:h-20 rounded-3xl bg-gradient-to-tr from-sky-500 to-blue-600 shadow-2xl border-4 border-white/80 mb-3 rotate-3">
+        <!-- Ikon Kok Bulu Tangkis SVG -->
+        <svg class="w-10 h-10 sm:w-12 sm:h-12 text-white" viewBox="0 0 64 64" fill="none">
+          <path d="M22 44L10 14L24 20L32 10L40 20L54 14L42 44H22Z" fill="#F8FAFC" stroke="#0F172A" stroke-width="3" stroke-linejoin="round"/>
+          <path d="M22 44H42V50C42 54.4183 38.4183 58 34 58H30C25.5817 58 22 54.4183 22 50V44Z" fill="#EF4444" stroke="#0F172A" stroke-width="3"/>
+          <line x1="25" y1="20" x2="27" y2="44" stroke="#94A3B8" stroke-width="2"/>
+          <line x1="32" y1="12" x2="32" y2="44" stroke="#94A3B8" stroke-width="2"/>
+          <line x1="39" y1="20" x2="37" y2="44" stroke="#94A3B8" stroke-width="2"/>
+        </svg>
+      </div>
+
+      <h1 class="font-game text-4xl sm:text-6xl md:text-7xl font-bold tracking-tight text-white drop-shadow-[0_6px_0_rgba(15,23,42,0.95)] leading-tight">
+        BALAP EDUKASI:<br/>
+        <span class="bg-gradient-to-r from-sky-400 via-cyan-300 to-amber-300 bg-clip-text text-transparent">
+          MOBIL SPORT DIKEJAR POLISI
+        </span>
+      </h1>
+
+      <p class="mt-3 sm:mt-4 text-sm sm:text-lg text-slate-200 font-medium max-w-xl bg-slate-900/65 backdrop-blur-md px-5 py-2.5 rounded-2xl border border-white/15">
+        Pacu mobil sport-mu, hindari barikade jalan, dan jawab kuis <strong>Bulu Tangkis</strong> untuk mengaktifkan <strong>TURBO BOOST</strong> menjauhi kejaran polisi!
+      </p>
+    </div>
+
+    <!-- Tombol Aksi Utama Scene 1 -->
+    <div class="mb-4 sm:mb-8 flex flex-col sm:flex-row items-center gap-3.5 w-full max-w-md justify-center">
+      <button onclick="goToGarage()"
+        class="btn-arcade w-full sm:w-auto flex-1 bg-gradient-to-b from-emerald-400 to-emerald-600 hover:from-emerald-300 hover:to-emerald-500 text-slate-950 font-game text-xl sm:text-2xl font-bold px-8 py-4 rounded-2xl shadow-[0_6px_0_#065f46] border-2 border-emerald-200 flex items-center justify-center gap-3">
+        <span>🏁</span>
+        <span>MULAI BERMAIN</span>
+      </button>
+
+      <button onclick="toggleHowToModal(true)"
+        class="btn-arcade w-full sm:w-auto bg-amber-400 hover:bg-amber-300 text-slate-950 font-game text-base sm:text-lg font-bold px-5 py-3.5 sm:py-4 rounded-2xl shadow-[0_5px_0_#b45309] border-2 border-amber-200 flex items-center justify-center gap-2">
+        <span>📘</span>
+        <span>Petunjuk</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Modal Petunjuk Bermain -->
+  <div id="modal-howto" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md">
+    <div class="bg-slate-900 border-2 border-sky-400/50 rounded-3xl max-w-lg w-full p-6 shadow-2xl relative max-h-[88vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-700 pb-3 mb-4">
+        <h2 class="font-game text-2xl text-amber-300 flex items-center gap-2">
+          <span>📘</span> Cara Bermain & Aturan
+        </h2>
+        <button onclick="toggleHowToModal(false)" class="bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl px-3 py-1.5 font-bold">✕</button>
+      </div>
+
+      <div class="space-y-3.5 text-sm sm:text-base text-slate-200">
+        <div class="flex items-start gap-3 bg-slate-800/70 p-3 rounded-2xl border border-slate-700">
+          <span class="text-2xl">🏎️</span>
+          <div>
+            <p class="font-bold text-sky-300">1. Kendalikan Mobil Sport</p>
+            <p class="text-slate-300 text-xs sm:text-sm">Gunakan tombol <strong>Panah Kiri / Kanan</strong> atau <strong>A / D</strong> di keyboard (atau tombol sentuh layar di HP) untuk berpindah di antara 3 jalur jalan raya.</p>
+          </div>
+        </div>
+
+        <div class="flex items-start gap-3 bg-slate-800/70 p-3 rounded-2xl border border-slate-700">
+          <span class="text-2xl">🚧</span>
+          <div>
+            <p class="font-bold text-rose-400">2. Hindari Rintangan Jalan</p>
+            <p class="text-slate-300 text-xs sm:text-sm">Tabrakan dengan barikade merah-putih atau kerucut lalu lintas akan memperlambat mobilmu sehingga mobil polisi semakin mendekat!</p>
+          </div>
+        </div>
+
+        <div class="flex items-start gap-3 bg-slate-800/70 p-3 rounded-2xl border border-slate-700">
+          <span class="text-2xl">🏸</span>
+          <div>
+            <p class="font-bold text-amber-300">3. Gerbang Kuis Edukasi Bulu Tangkis</p>
+            <p class="text-slate-300 text-xs sm:text-sm">Tabrak <strong>Kotak Pertanyaan Emas/Biru</strong> untuk menjawab kuis seputar Bulu Tangkis. Jawaban <strong>BENAR</strong> memberi <strong>+100 Skor</strong> dan mengaktifkan <strong>TURBO BOOST</strong>!</p>
+          </div>
+        </div>
+
+        <div class="flex items-start gap-3 bg-slate-800/70 p-3 rounded-2xl border border-slate-700">
+          <span class="text-2xl">🏆</span>
+          <div>
+            <p class="font-bold text-emerald-400">4. Capai Garis Finis</p>
+            <p class="text-slate-300 text-xs sm:text-sm">Bertahanlah dari kejaran polisi hingga target jarak finis <strong>1.000 Meter</strong> tercapai untuk memenangkan balapan!</p>
+          </div>
+        </div>
+      </div>
+
+      <button onclick="toggleHowToModal(false)"
+        class="btn-arcade mt-5 w-full bg-sky-500 hover:bg-sky-400 text-slate-950 font-game text-lg font-bold py-3 rounded-2xl shadow-[0_4px_0_#0369a1]">
+        SIAP MELUNCUR!
+      </button>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- SCENE 2: PEMILIHAN MOBIL (CAR SELECTION GARAGE)                       -->
+  <!-- ===================================================================== -->
+  <div id="scene-garage" class="fixed inset-0 z-20 hidden flex-col justify-between p-4 sm:p-7 pointer-events-none">
+    <!-- Header Garasi -->
+    <div class="flex items-center justify-between pointer-events-auto max-w-5xl w-full mx-auto pt-1">
+      <button onclick="backToSplash()"
+        class="btn-arcade bg-slate-900/85 hover:bg-slate-800 border-2 border-slate-600 text-white px-4 py-2 rounded-2xl font-bold text-sm sm:text-base flex items-center gap-2 shadow-lg">
+        <span>←</span> <span>Kembali</span>
+      </button>
+
+      <div class="bg-slate-900/85 backdrop-blur-md border-2 border-sky-400/50 px-5 py-2 rounded-2xl text-center shadow-lg">
+        <h2 class="font-game text-lg sm:text-2xl text-sky-300 tracking-wide">GARASI MOBIL SPORT</h2>
+      </div>
+
+      <div class="w-20 sm:w-28"></div>
+    </div>
+
+    <!-- Kontrol Navigasi Kiri/Kanan di Tengah -->
+    <div class="flex items-center justify-between max-w-4xl w-full mx-auto my-auto pointer-events-auto px-1">
+      <button onclick="cycleCar(-1)"
+        class="btn-arcade bg-slate-900/85 hover:bg-sky-500 hover:text-slate-950 border-2 border-sky-400 text-white w-12 h-12 sm:w-14 sm:h-14 rounded-2xl font-game text-2xl font-bold shadow-xl flex items-center justify-center">
+        ◀
+      </button>
+
+      <button onclick="cycleCar(1)"
+        class="btn-arcade bg-slate-900/85 hover:bg-sky-500 hover:text-slate-950 border-2 border-sky-400 text-white w-12 h-12 sm:w-14 sm:h-14 rounded-2xl font-game text-2xl font-bold shadow-xl flex items-center justify-center">
+        ▶
+      </button>
+    </div>
+
+    <!-- Panel Statistik & Tombol Pilih -->
+    <div class="pointer-events-auto max-w-xl w-full mx-auto bg-slate-900/90 backdrop-blur-xl border-2 border-slate-700/90 rounded-3xl p-4 sm:p-6 shadow-2xl">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+        <div>
+          <span id="car-badge" class="inline-block text-xs font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-lg bg-sky-500/20 text-sky-300 border border-sky-400/40 mb-1">
+            Mobil Utama Storyboard
+          </span>
+          <h3 id="car-name" class="font-game text-2xl sm:text-3xl text-white">Blue Thunder Sport</h3>
+        </div>
+        <!-- Indikator Dot 3 Mobil -->
+        <div class="flex items-center gap-2">
+          <button onclick="selectCarIndex(0)" id="dot-car-0" class="w-8 h-3 rounded-full bg-sky-400 transition-all"></button>
+          <button onclick="selectCarIndex(1)" id="dot-car-1" class="w-3 h-3 rounded-full bg-slate-600 transition-all"></button>
+          <button onclick="selectCarIndex(2)" id="dot-car-2" class="w-3 h-3 rounded-full bg-slate-600 transition-all"></button>
+        </div>
+      </div>
+
+      <p id="car-desc" class="text-xs sm:text-sm text-slate-300 mb-4">
+        Keseimbangan sempurna antara kecepatan puncak dan kelincahan manuver di jalan raya perkotaan.
+      </p>
+
+      <!-- Bar Statistik -->
+      <div class="grid grid-cols-3 gap-3 mb-5 bg-slate-950/70 p-3 rounded-2xl border border-slate-800">
+        <div>
+          <div class="flex justify-between text-xs font-bold text-slate-300 mb-1">
+            <span>⚡ Kecepatan</span>
+            <span id="stat-speed-text" class="text-sky-400">85%</span>
+          </div>
+          <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden">
+            <div id="stat-speed-bar" class="h-full bg-gradient-to-r from-sky-500 to-cyan-300 rounded-full transition-all duration-300" style="width: 85%"></div>
+          </div>
+        </div>
+
+        <div>
+          <div class="flex justify-between text-xs font-bold text-slate-300 mb-1">
+            <span>🎯 Kendali</span>
+            <span id="stat-handling-text" class="text-emerald-400">90%</span>
+          </div>
+          <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden">
+            <div id="stat-handling-bar" class="h-full bg-gradient-to-r from-emerald-500 to-lime-300 rounded-full transition-all duration-300" style="width: 90%"></div>
+          </div>
+        </div>
+
+        <div>
+          <div class="flex justify-between text-xs font-bold text-slate-300 mb-1">
+            <span>🔥 Turbo</span>
+            <span id="stat-turbo-text" class="text-amber-400">88%</span>
+          </div>
+          <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden">
+            <div id="stat-turbo-bar" class="h-full bg-gradient-to-r from-amber-500 to-yellow-300 rounded-full transition-all duration-300" style="width: 88%"></div>
+          </div>
+        </div>
+      </div>
+
+      <button onclick="startGame()"
+        class="btn-arcade w-full bg-gradient-to-b from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 text-slate-950 font-game text-xl sm:text-2xl font-bold py-3.5 rounded-2xl shadow-[0_5px_0_#9a3412] border-2 border-amber-200 flex items-center justify-center gap-2">
+        <span>🚀</span>
+        <span>PILIH & LANJUT BALAPAN</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- SCENE 3: GAMEPLAY HUD & KONTROL SENTUH                                -->
+  <!-- ===================================================================== -->
+  <div id="scene-hud" class="fixed inset-0 z-20 hidden flex-col justify-between p-3 sm:p-5 pointer-events-none">
+    <!-- Top HUD Bar -->
+    <div class="max-w-5xl w-full mx-auto pr-12 sm:pr-14">
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3">
+        <!-- Skor -->
+        <div class="bg-slate-900/85 backdrop-blur-md border-2 border-amber-400/60 rounded-2xl px-3.5 py-2 shadow-lg flex items-center justify-between">
+          <div>
+            <div class="text-[10px] sm:text-xs font-bold uppercase text-amber-300">Skor Edukasi</div>
+            <div id="hud-score" class="font-game text-xl sm:text-2xl text-white leading-none mt-0.5">0</div>
+          </div>
+          <span class="text-2xl">⭐</span>
+        </div>
+
+        <!-- Progres Jarak Finis -->
+        <div class="bg-slate-900/85 backdrop-blur-md border-2 border-sky-400/60 rounded-2xl px-3.5 py-2 shadow-lg">
+          <div class="flex justify-between items-center text-[10px] sm:text-xs font-bold uppercase text-sky-300">
+            <span>🏁 Garis Finis</span>
+            <span id="hud-distance-text">0 / 1000m</span>
+          </div>
+          <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden mt-1.5 border border-slate-700">
+            <div id="hud-distance-bar" class="h-full bg-gradient-to-r from-sky-400 to-emerald-400 transition-all duration-150" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <!-- Bar Bahaya / Jarak Polisi -->
+        <div class="col-span-2 bg-slate-900/85 backdrop-blur-md border-2 border-rose-500/70 rounded-2xl px-3.5 py-2 shadow-lg">
+          <div class="flex justify-between items-center text-[10px] sm:text-xs font-bold uppercase">
+            <span class="text-rose-400 flex items-center gap-1">🚨 Jarak Aman dari Polisi</span>
+            <span id="hud-police-status" class="text-emerald-400 font-extrabold">AMAN (75%)</span>
+          </div>
+          <div class="w-full h-3 bg-slate-950 rounded-full overflow-hidden mt-1.5 border border-slate-700 relative">
+            <div id="hud-police-bar" class="h-full bg-gradient-to-r from-rose-600 via-amber-400 to-emerald-400 transition-all duration-150" style="width: 75%"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Banner Notifikasi Singkat di Tengah Atas (Turbo Aktif / Tabrakan) -->
+      <div id="hud-toast" class="mt-3 mx-auto w-fit px-5 py-2 rounded-2xl font-game text-base sm:text-xl font-bold shadow-2xl border-2 transition-all duration-300 opacity-0 scale-90">
+        🔥 TURBO BOOST AKTIF!
+      </div>
+    </div>
+
+    <!-- Bottom Controls (Tombol Sentuh Mobile & Petunjuk Keyboard) -->
+    <div class="max-w-5xl w-full mx-auto flex items-end justify-between pb-2 sm:pb-4">
+      <!-- Tombol Kiri (Mobile/Tablet & Klik) -->
+      <button id="btn-touch-left" onpointerdown="movePlayerLane(-1)"
+        class="btn-arcade pointer-events-auto bg-slate-900/80 active:bg-sky-500 border-2 border-sky-400/80 text-white w-20 h-20 sm:w-24 sm:h-24 rounded-3xl shadow-2xl flex flex-col items-center justify-center backdrop-blur-md">
+        <span class="text-3xl sm:text-4xl font-bold">◀</span>
+        <span class="text-[10px] font-bold uppercase tracking-wider text-sky-300">Kiri</span>
+      </button>
+
+      <!-- Info Kontrol Tengah -->
+      <div class="hidden md:flex items-center gap-3 bg-slate-900/75 backdrop-blur-md border border-slate-700 px-4 py-2 rounded-2xl text-xs text-slate-300 font-semibold">
+        <span>Kontrol:</span>
+        <kbd class="px-2 py-1 bg-slate-800 rounded-lg border border-slate-600 text-white">◀</kbd>
+        <kbd class="px-2 py-1 bg-slate-800 rounded-lg border border-slate-600 text-white">▶</kbd>
+        <span>atau</span>
+        <kbd class="px-2 py-1 bg-slate-800 rounded-lg border border-slate-600 text-white">A</kbd>
+        <kbd class="px-2 py-1 bg-slate-800 rounded-lg border border-slate-600 text-white">D</kbd>
+        <span>• Tabrak <strong>Kotak Kuis Emas</strong> untuk Turbo!</span>
+      </div>
+
+      <!-- Tombol Kanan (Mobile/Tablet & Klik) -->
+      <button id="btn-touch-right" onpointerdown="movePlayerLane(1)"
+        class="btn-arcade pointer-events-auto bg-slate-900/80 active:bg-sky-500 border-2 border-sky-400/80 text-white w-20 h-20 sm:w-24 sm:h-24 rounded-3xl shadow-2xl flex flex-col items-center justify-center backdrop-blur-md">
+        <span class="text-3xl sm:text-4xl font-bold">▶</span>
+        <span class="text-[10px] font-bold uppercase tracking-wider text-sky-300">Kanan</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- SCENE 4: POP-UP PERTANYAAN EDUKASI BULU TANGKIS (QUIZ MODAL)          -->
+  <!-- ===================================================================== -->
+  <div id="scene-quiz" class="fixed inset-0 z-30 hidden items-center justify-center p-4 bg-slate-950/75 backdrop-blur-md">
+    <div class="bg-gradient-to-b from-slate-900 to-slate-950 border-2 border-amber-400 rounded-3xl max-w-xl w-full p-5 sm:p-7 shadow-[0_0_50px_rgba(251,191,36,0.35)] relative overflow-hidden">
+      <!-- Header Kuis dengan Ikon Raket & Kok -->
+      <div class="flex items-center justify-between gap-3 mb-4">
+        <div class="flex items-center gap-3">
+          <div class="w-12 h-12 rounded-2xl bg-amber-400 text-slate-950 flex items-center justify-center text-2xl shadow-lg border-2 border-amber-200">
+            🏸
+          </div>
+          <div>
+            <span class="text-xs font-extrabold uppercase tracking-wider text-amber-300">Gerbang Edukasi Bulu Tangkis</span>
+            <h3 class="font-game text-lg sm:text-xl text-white">Jawab Benar = TURBO BOOST!</h3>
+          </div>
+        </div>
+        <span id="quiz-number-badge" class="px-3 py-1 rounded-xl bg-sky-500/20 border border-sky-400/40 text-sky-300 font-bold text-xs sm:text-sm">
+          Kuis #1
+        </span>
+      </div>
+
+      <!-- Kotak Pertanyaan -->
+      <div class="bg-slate-800/90 border border-slate-700 rounded-2xl p-4 sm:p-5 mb-4">
+        <p id="quiz-question-text" class="text-base sm:text-lg font-bold text-white leading-snug">
+          Pertanyaan bulu tangkis akan muncul di sini...
+        </p>
+      </div>
+
+      <!-- Pilihan Jawaban A, B, C, D -->
+      <div id="quiz-options-container" class="grid grid-cols-1 gap-2.5">
+        <!-- Diisi dinamis via JS -->
+      </div>
+
+      <!-- Panel Feedback Setelah Menjawab -->
+      <div id="quiz-feedback-box" class="hidden mt-4 p-4 rounded-2xl border-2">
+        <div class="flex items-center gap-2 font-game text-lg sm:text-xl mb-1" id="quiz-feedback-title">
+          <!-- Judul Benar / Salah -->
+        </div>
+        <p id="quiz-feedback-explanation" class="text-xs sm:text-sm text-slate-200 leading-relaxed mb-3">
+          <!-- Penjelasan edukasi -->
+        </p>
+        <button onclick="resumeAfterQuiz()"
+          class="btn-arcade w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-game text-lg font-bold py-2.5 rounded-xl shadow-[0_4px_0_#065f46]">
+          LANJUT MELAJU 🏎️💨
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- SCENE 5: GAME OVER (TERTANGKAP POLISI)                                -->
+  <!-- ===================================================================== -->
+  <div id="scene-gameover" class="fixed inset-0 z-30 hidden items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md">
+    <div class="bg-slate-900 border-2 border-rose-500 rounded-3xl max-w-md w-full p-6 sm:p-8 text-center shadow-[0_0_60px_rgba(239,68,68,0.45)]">
+      <div class="siren-glow w-20 h-20 mx-auto rounded-3xl bg-rose-500/20 border-2 flex items-center justify-center text-4xl mb-4">
+        🚓
+      </div>
+
+      <h2 class="font-game text-3xl sm:text-4xl font-bold text-rose-400 tracking-wide">
+        TERTANGKAP POLISI!
+      </h2>
+      <p class="text-sm sm:text-base text-slate-300 mt-1 mb-5">
+        Mobil patroli berhasil mengepungmu! Jawab kuis bulu tangkis dengan tepat agar turbo selalu aktif.
+      </p>
+
+      <!-- Ringkasan Statistik -->
+      <div class="grid grid-cols-3 gap-2.5 bg-slate-950/80 p-4 rounded-2xl border border-slate-800 mb-6">
+        <div>
+          <div class="text-xs text-slate-400 font-bold">Skor Akhir</div>
+          <div id="go-score" class="font-game text-2xl text-amber-400">0</div>
+        </div>
+        <div>
+          <div class="text-xs text-slate-400 font-bold">Jarak</div>
+          <div id="go-distance" class="font-game text-2xl text-sky-400">0m</div>
+        </div>
+        <div>
+          <div class="text-xs text-slate-400 font-bold">Kuis Benar</div>
+          <div id="go-quiz" class="font-game text-2xl text-emerald-400">0/0</div>
+        </div>
+      </div>
+
+      <div class="flex flex-col gap-3">
+        <button onclick="startGame()"
+          class="btn-arcade w-full bg-gradient-to-b from-emerald-400 to-emerald-600 text-slate-950 font-game text-xl font-bold py-3.5 rounded-2xl shadow-[0_5px_0_#065f46] border-2 border-emerald-200">
+          🔄 MAIN LAGI
+        </button>
+        <button onclick="backToSplash()"
+          class="btn-arcade w-full bg-slate-800 hover:bg-slate-700 text-white font-game text-lg font-bold py-3 rounded-2xl border border-slate-600">
+          🏠 KEMBALI KE MENU
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- SCENE 6: LAYAR KEMENANGAN / FINISH (LEVEL SELESAI)                    -->
+  <!-- ===================================================================== -->
+  <div id="scene-victory" class="fixed inset-0 z-30 hidden items-center justify-center p-4 bg-slate-950/75 backdrop-blur-md overflow-hidden">
+    <!-- Container Konfeti -->
+    <div id="confetti-container" class="fixed inset-0 pointer-events-none z-0"></div>
+
+    <div class="relative z-10 bg-gradient-to-b from-slate-900 to-slate-950 border-2 border-amber-400 rounded-3xl max-w-md w-full p-6 sm:p-8 text-center shadow-[0_0_60px_rgba(251,191,36,0.5)]">
+      <div class="w-20 h-20 mx-auto rounded-3xl bg-gradient-to-tr from-amber-400 to-yellow-200 text-slate-950 flex items-center justify-center text-5xl shadow-xl border-4 border-white mb-4 animate-float">
+        🏆
+      </div>
+
+      <span class="inline-block px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 text-xs font-extrabold uppercase tracking-wider mb-2">
+        Misi Berhasil • Lolos dari Kejaran!
+      </span>
+
+      <h2 class="font-game text-3xl sm:text-4xl font-bold text-amber-300 tracking-wide">
+        GARIS FINIS TERCAPAI!
+      </h2>
+      <p class="text-sm sm:text-base text-slate-300 mt-1 mb-5">
+        Luar biasa! Kamu berhasil memacu mobil sport hingga finis sekaligus menguasai pengetahuan olahraga Bulu Tangkis.
+      </p>
+
+      <!-- Ringkasan Statistik Kemenangan -->
+      <div class="grid grid-cols-3 gap-2.5 bg-slate-950/80 p-4 rounded-2xl border border-amber-400/30 mb-6">
+        <div>
+          <div class="text-xs text-slate-400 font-bold">Total Skor</div>
+          <div id="win-score" class="font-game text-2xl text-amber-400">0</div>
+        </div>
+        <div>
+          <div class="text-xs text-slate-400 font-bold">Kuis Benar</div>
+          <div id="win-quiz" class="font-game text-2xl text-emerald-400">0/0</div>
+        </div>
+        <div>
+          <div class="text-xs text-slate-400 font-bold">Akurasi</div>
+          <div id="win-accuracy" class="font-game text-2xl text-sky-400">100%</div>
+        </div>
+      </div>
+
+      <div class="flex flex-col gap-3">
+        <button onclick="startGame()"
+          class="btn-arcade w-full bg-gradient-to-b from-amber-400 to-orange-500 text-slate-950 font-game text-xl font-bold py-3.5 rounded-2xl shadow-[0_5px_0_#9a3412] border-2 border-amber-200">
+          🏁 MAIN LAGI
+        </button>
+        <button onclick="backToSplash()"
+          class="btn-arcade w-full bg-slate-800 hover:bg-slate-700 text-white font-game text-lg font-bold py-3 rounded-2xl border border-slate-600">
+          🏠 KEMBALI KE MENU
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- LOGIKA GAME 3D (THREE.JS), WEB AUDIO API, & BANK SOAL BULU TANGKIS     -->
+  <!-- ===================================================================== -->
+  <script>
+    /**
+     * =========================================================================
+     * 1. DATA & KONFIGURASI GAME (MOBIL SPORT & BANK SOAL BULU TANGKIS)
+     * =========================================================================
+     */
+    const CAR_CATALOG = [
+      {
+        id: 'blue-thunder',
+        name: 'Blue Thunder Sport',
+        badge: 'Mobil Utama Storyboard',
+        colorHex: 0x0284c7,     // Biru Sport Cerah
+        accentHex: 0x38bdf8,
+        desc: 'Mobil sport biru ikonik dengan aerodinamika seimbang dan akselerasi stabil di setiap jalur.',
+        speedStat: 86,
+        handlingStat: 90,
+        turboStat: 88,
+        baseSpeed: 42,
+        laneLerpSpeed: 12,
+        turboBonus: 26
+      },
+      {
+        id: 'red-blaze',
+        name: 'Red Blaze Coupe',
+        badge: 'Kecepatan Maksimal',
+        colorHex: 0xdc2626,     // Merah Balap
+        accentHex: 0xf87171,
+        desc: 'Dirancang khusus untuk kecepatan tinggi di lintasan lurus dengan dorongan turbo ekstra kuat.',
+        speedStat: 95,
+        handlingStat: 80,
+        turboStat: 94,
+        baseSpeed: 45,
+        laneLerpSpeed: 10.5,
+        turboBonus: 30
+      },
+      {
+        id: 'yellow-bolt',
+        name: 'Yellow Bolt GT',
+        badge: 'Manuver Super Lincah',
+        colorHex: 0xeab308,     // Kuning GT
+        accentHex: 0xfef08a,
+        desc: 'Suspensi balap responsif untuk berpindah jalur secepat kilat menghindari barikade polisi.',
+        speedStat: 84,
+        handlingStat: 96,
+        turboStat: 86,
+        baseSpeed: 41.5,
+        laneLerpSpeed: 15,
+        turboBonus: 25
+      }
+    ];
+
+    // Bank Pertanyaan Edukasi Bulu Tangkis (Sejarah, Lapangan, Skor, Teknik, BWF)
+    const BADMINTON_QUESTIONS = [
+      {
+        q: "Berapakah jumlah poin maksimal dalam satu gim pertandingan bulu tangkis standar BWF (sistem rally point)?",
+        options: ["15 poin", "21 poin", "25 poin", "30 poin"],
+        correct: 1,
+        explanation: "Dalam peraturan resmi BWF (Badminton World Federation), satu gim dimainkan hingga 21 poin menggunakan sistem rally point."
+      },
+      {
+        q: "Apa nama induk organisasi olahraga bulu tangkis tingkat dunia?",
+        options: ["FIFA", "FIBA", "BWF", "PBSI"],
+        correct: 2,
+        explanation: "BWF (Badminton World Federation) adalah organisasi bulu tangkis dunia, sedangkan PBSI adalah induk organisasi di Indonesia."
+      },
+      {
+        q: "Berapakah tinggi net bulu tangkis di bagian tengah lapangan sesuai standar internasional?",
+        options: ["1,524 meter", "1,750 meter", "2,000 meter", "1,250 meter"],
+        correct: 0,
+        explanation: "Tinggi net di bagian tengah lapangan bulu tangkis adalah 1,524 meter (5 kaki) dan di bagian tiang samping 1,55 meter."
+      },
+      {
+        q: "Pukulan keras, tajam, dan menukik ke bawah menuju area lapangan lawan dalam bulu tangkis disebut...",
+        options: ["Lob", "Dropshot", "Netting", "Smash"],
+        correct: 3,
+        explanation: "Smash adalah teknik pukulan serangan utama yang dilakukan dengan tenaga penuh agar kok menukik tajam ke area lawan."
+      },
+      {
+        q: "Dari bulu unggas apakah kok (shuttlecock) standar turnamen internasional dibuat?",
+        options: ["Bulu ayam kampung", "Bulu angsa (sayap kiri)", "Bulu merak", "Bulu burung merpati"],
+        correct: 1,
+        explanation: "Kok berkualitas turnamen terbuat dari 16 helai bulu angsa (khususnya sayap kiri) yang ditancapkan pada gabus."
+      },
+      {
+        q: "Berapakah panjang standar lapangan bulu tangkis untuk partai tunggal maupun ganda?",
+        options: ["13,40 meter", "11,88 meter", "15,00 meter", "10,50 meter"],
+        correct: 0,
+        explanation: "Panjang standar lapangan bulu tangkis adalah 13,40 meter, dengan lebar 5,18 meter (tunggal) dan 6,10 meter (ganda)."
+      },
+      {
+        q: "Pukulan pelan yang mengarahkan kok jatuh sedekat mungkin di depan net lawan disebut...",
+        options: ["Drive", "Clear / Lob", "Netting", "Backhand Smash"],
+        correct: 2,
+        explanation: "Netting adalah pukulan halus di dekat net agar kok bergulir tipis melewati bibir net dan jatuh di area depan lawan."
+      },
+      {
+        q: "Jika skor mencapai imbang 20–20 dalam pertandingan bulu tangkis, kondisi ini disebut...",
+        options: ["Match Point", "Deuce / Setting", "Let", "Walkover"],
+        correct: 1,
+        explanation: "Saat skor 20–20 terjadi deuce (setting), pemain harus unggul selisih 2 poin untuk menang (maksimal hingga poin ke-30)."
+      },
+      {
+        q: "Turnamen beregu putra paling bergengsi di dunia bulu tangkis memperebutkan piala bernama...",
+        options: ["Uber Cup", "Sudirman Cup", "Thomas Cup", "All England"],
+        correct: 2,
+        explanation: "Thomas Cup adalah kejuaraan beregu putra dunia, sedangkan Uber Cup untuk beregu putri, dan Sudirman Cup untuk beregu campuran."
+      },
+      {
+        q: "Teknik memegang raket bulu tangkis seperti berjabat tangan disebut pegangan...",
+        options: ["Backhand Grip", "Forehand Grip", "Frying Pan Grip", "American Grip"],
+        correct: 1,
+        explanation: "Forehand grip dilakukan dengan posisi tangan seperti berjabat tangan sehingga memudahkan pukulan dari sisi forehand."
+      }
+    ];
+
+    /**
+     * =========================================================================
+     * 2. WEB AUDIO API SYNTHESIZER (EFEK SUARA TANPA FILE EKSTERNAL)
+     * =========================================================================
+     */
+    class SoundEngine {
+      constructor() {
+        this.ctx = null;
+        this.muted = false;
+        this.sirenInterval = null;
+        this.sirenStep = 0;
+      }
+
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) {
+            this.ctx = new AudioCtx();
+          }
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      }
+
+      toggleMute() {
+        this.muted = !this.muted;
+        if (this.muted) {
+          this.stopSiren();
+        }
+        return this.muted;
+      }
+
+      playTone(freq, type, duration, vol = 0.15, slideFreq = null) {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        if (slideFreq) {
+          osc.frequency.exponentialRampToValueAtTime(slideFreq, now + duration);
+        }
+
+        gain.gain.setValueAtTime(vol, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+
+        osc.start(now);
+        osc.stop(now + duration);
+      }
+
+      playLaneSwitch() {
+        this.playTone(260, 'triangle', 0.12, 0.12, 420);
+      }
+
+      playCrash() {
+        this.playTone(130, 'sawtooth', 0.35, 0.25, 42);
+        setTimeout(() => this.playTone(90, 'square', 0.25, 0.2, 35), 60);
+      }
+
+      playQuizTrigger() {
+        this.playTone(523.25, 'sine', 0.15, 0.18);
+        setTimeout(() => this.playTone(659.25, 'sine', 0.15, 0.18), 90);
+        setTimeout(() => this.playTone(783.99, 'sine', 0.25, 0.2), 180);
+      }
+
+      playCorrectAndTurbo() {
+        // Fanfare naik + suara mesin turbo
+        this.playTone(523.25, 'triangle', 0.14, 0.2);
+        setTimeout(() => this.playTone(659.25, 'triangle', 0.14, 0.2), 100);
+        setTimeout(() => this.playTone(1046.5, 'triangle', 0.35, 0.22), 200);
+        setTimeout(() => this.playTone(180, 'sawtooth', 0.7, 0.16, 620), 220);
+      }
+
+      playWrong() {
+        this.playTone(240, 'sawtooth', 0.22, 0.2, 160);
+        setTimeout(() => this.playTone(170, 'sawtooth', 0.3, 0.2, 110), 180);
+      }
+
+      playVictory() {
+        const notes = [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5];
+        notes.forEach((n, idx) => {
+          setTimeout(() => this.playTone(n, 'triangle', 0.22, 0.2), idx * 130);
+        });
+      }
+
+      playGameOver() {
+        const notes = [392.0, 349.23, 311.13, 261.63];
+        notes.forEach((n, idx) => {
+          setTimeout(() => this.playTone(n, 'sawtooth', 0.28, 0.18), idx * 180);
+        });
+      }
+
+      startSiren() {
+        if (this.muted || this.sirenInterval) return;
+        this.init();
+        this.sirenInterval = setInterval(() => {
+          if (this.muted) return;
+          const freq = this.sirenStep % 2 === 0 ? 740 : 560;
+          this.playTone(freq, 'sine', 0.32, 0.055);
+          this.sirenStep++;
+        }, 380);
+      }
+
+      stopSiren() {
+        if (this.sirenInterval) {
+          clearInterval(this.sirenInterval);
+          this.sirenInterval = null;
+        }
+      }
+    }
+
+    const sound = new SoundEngine();
+
+    /**
+     * =========================================================================
+     * 3. STATE APLIKASI & VARIABEL THREE.JS
+     * =========================================================================
+     */
+    const LANE_X = [-3.4, 0, 3.4]; // 3 Jalur: Kiri (-1), Tengah (0), Kanan (1)
+    const TARGET_DISTANCE = 1000;  // Target garis finis 1000m
+
+    let currentSceneState = 'SPLASH'; // SPLASH | GARAGE | PLAYING | QUIZ | GAMEOVER | VICTORY
+    let selectedCarIdx = 0;
+
+    // Variabel Gameplay
+    let playerLane = 1; // 0 = kiri, 1 = tengah, 2 = kanan
+    let score = 0;
+    let distanceTraveled = 0;
+    let policeDistance = 75; // 0 = tertangkap, 100 = sangat jauh
+    let turboTimer = 0;
+    let slowTimer = 0;
+    let shakeTimer = 0;
+    let quizCount = 0;
+    let quizCorrectCount = 0;
+    let usedQuestionIndices = [];
+    let currentQuestion = null;
+    let nextSpawnZ = -45;
+    let spawnCounter = 0;
+    let finishLineMesh = null;
+
+    // Objek Three.js
+    let scene, camera, renderer, clock;
+    let playerCarGroup, policeCarGroup;
+    let playerWheels = [], policeWheels = [];
+    let policeRedLight, policeBlueLight, policeRedMat, policeBlueMat;
+    let turboFlameLeft, turboFlameRight;
+    let roadLines = [];
+    let sceneryObjects = [];
+    let activeObstacles = []; // { mesh, type: 'barrier' | 'cone' | 'quiz', lane, hit }
+    let turboParticles = [];
+
+    /**
+     * =========================================================================
+     * 4. INISIALISASI SCENE 3D & PEMBUATAN MODEL MOBIL / LINGKUNGAN
+     * =========================================================================
+     */
+    function initThreeJS() {
+      const canvas = document.getElementById('game-canvas');
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x7dd3fc); // Langit biru cerah perkotaan
+      scene.fog = new THREE.FogExp2(0x93c5fd, 0.011);
+
+      camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 220);
+      camera.position.set(0, 6.2, 11.5);
+
+      renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+      clock = new THREE.Clock();
+
+      // Pencahayaan Utama
+      const hemiLight = new THREE.HemisphereLight(0xffffff, 0x334155, 0.85);
+      hemiLight.position.set(0, 40, 0);
+      scene.add(hemiLight);
+
+      const dirLight = new THREE.DirectionalLight(0xfffbeb, 1.05);
+      dirLight.position.set(18, 32, 16);
+      dirLight.castShadow = true;
+      dirLight.shadow.mapSize.width = 1024;
+      dirLight.shadow.mapSize.height = 1024;
+      dirLight.shadow.camera.near = 5;
+      dirLight.shadow.camera.far = 90;
+      const d = 22;
+      dirLight.shadow.camera.left = -d;
+      dirLight.shadow.camera.right = d;
+      dirLight.shadow.camera.top = d;
+      dirLight.shadow.camera.bottom = -d;
+      scene.add(dirLight);
+
+      buildEnvironment();
+      buildPlayerCar(CAR_CATALOG[selectedCarIdx]);
+      buildPoliceCar();
+
+      window.addEventListener('resize', onWindowResize);
+      setupInputs();
+    }
+
+    /**
+     * Membangun Jalan Raya 3-Jalur, Trotoar, Pembatas Jalan, Gedung Kota, dan Pepohonan
+     */
+    function buildEnvironment() {
+      // Hamparan rumput/tanah kota di kiri kanan
+      const groundGeo = new THREE.PlaneGeometry(240, 320);
+      const groundMat = new THREE.MeshLambertMaterial({ color: 0x22c55e });
+      const ground = new THREE.Mesh(groundGeo, groundMat);
+      ground.rotation.x = -Math.PI / 2;
+      ground.position.set(0, -0.05, -100);
+      ground.receiveShadow = true;
+      scene.add(ground);
+
+      // Aspal Jalan Raya Utama (lebar 11.4 unit untuk 3 jalur)
+      const roadGeo = new THREE.PlaneGeometry(11.6, 320);
+      const roadMat = new THREE.MeshLambertMaterial({ color: 0x1e293b });
+      const road = new THREE.Mesh(roadGeo, roadMat);
+      road.rotation.x = -Math.PI / 2;
+      road.position.set(0, 0, -100);
+      road.receiveShadow = true;
+      scene.add(road);
+
+      // Bahu Jalan / Trotoar Kiri & Kanan
+      const curbGeo = new THREE.BoxGeometry(1.2, 0.25, 320);
+      const curbMat = new THREE.MeshLambertMaterial({ color: 0x94a3b8 });
+      const leftCurb = new THREE.Mesh(curbGeo, curbMat);
+      leftCurb.position.set(-6.4, 0.12, -100);
+      leftCurb.receiveShadow = true;
+      scene.add(leftCurb);
+
+      const rightCurb = new THREE.Mesh(curbGeo, curbMat);
+      rightCurb.position.set(6.4, 0.12, -100);
+      rightCurb.receiveShadow = true;
+      scene.add(rightCurb);
+
+      // Pembatas Jalan Baja (Guardrail) Kiri & Kanan
+      const railGeo = new THREE.BoxGeometry(0.25, 0.55, 320);
+      const railMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.5, roughness: 0.3 });
+      const leftRail = new THREE.Mesh(railGeo, railMat);
+      leftRail.position.set(-6.1, 0.55, -100);
+      scene.add(leftRail);
+
+      const rightRail = new THREE.Mesh(railGeo, railMat);
+      rightRail.position.set(6.1, 0.55, -100);
+      scene.add(rightRail);
+
+      // Garis Marka Jalan Putus-Putus Pemisah 3 Jalur
+      const dashGeo = new THREE.PlaneGeometry(0.22, 3.2);
+      const dashMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc });
+      for (let z = 20; z > -220; z -= 8) {
+        const line1 = new THREE.Mesh(dashGeo, dashMat);
+        line1.rotation.x = -Math.PI / 2;
+        line1.position.set(-1.7, 0.02, z);
+        scene.add(line1);
+        roadLines.push(line1);
+
+        const line2 = new THREE.Mesh(dashGeo, dashMat);
+        line2.rotation.x = -Math.PI / 2;
+        line2.position.set(1.7, 0.02, z);
+        scene.add(line2);
+        roadLines.push(line2);
+      }
+
+      // Gedung Perkotaan & Pepohonan di Sisi Kiri dan Kanan
+      const buildingColors = [0x38bdf8, 0xfbbf24, 0xf472b6, 0xa78bfa, 0x60a5fa, 0xfb923c, 0xe2e8f0];
+      for (let z = 15; z > -220; z -= 14) {
+        [-1, 1].forEach((side) => {
+          // Pohon rindang di dekat trotoar
+          const treeGroup = new THREE.Group();
+          const trunk = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.22, 0.3, 1.8, 8),
+            new THREE.MeshLambertMaterial({ color: 0x78350f })
+          );
+          trunk.position.y = 0.9;
+          treeGroup.add(trunk);
+
+          const foliage = new THREE.Mesh(
+            new THREE.DodecahedronGeometry(1.35, 0),
+            new THREE.MeshLambertMaterial({ color: 0x15803d })
+          );
+          foliage.position.y = 2.4;
+          foliage.castShadow = true;
+          treeGroup.add(foliage);
+
+          treeGroup.position.set(side * 8.2, 0, z + (side === 1 ? 3 : 0));
+          scene.add(treeGroup);
+          sceneryObjects.push(treeGroup);
+
+          // Gedung Perkotaan Berwarna Cerah
+          const bHeight = 8 + Math.random() * 14;
+          const bWidth = 4.5 + Math.random() * 2.5;
+          const bDepth = 5 + Math.random() * 3;
+          const bColor = buildingColors[Math.floor(Math.random() * buildingColors.length)];
+
+          const bMesh = new THREE.Mesh(
+            new THREE.BoxGeometry(bWidth, bHeight, bDepth),
+            new THREE.MeshLambertMaterial({ color: bColor })
+          );
+          bMesh.position.set(side * (13.5 + Math.random() * 3), bHeight / 2, z);
+          bMesh.castShadow = true;
+          bMesh.receiveShadow = true;
+          scene.add(bMesh);
+          sceneryObjects.push(bMesh);
+        });
+      }
+    }
+
+    /**
+     * Membuat Roda Mobil Detail (Ban + Velg)
+     */
+    function createWheelMesh() {
+      const wheelGroup = new THREE.Group();
+      const tire = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.42, 0.42, 0.32, 16),
+        new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.8 })
+      );
+      tire.rotation.z = Math.PI / 2;
+      wheelGroup.add(tire);
+
+      const rim = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.25, 0.25, 0.34, 12),
+        new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.8, roughness: 0.2 })
+      );
+      rim.rotation.z = Math.PI / 2;
+      wheelGroup.add(rim);
+
+      return wheelGroup;
+    }
+
+    /**
+     * Membangun Model 3D Mobil Sport Pemain (Bodi Aerodinamis, Kabin Kaca, Spoiler, Knalpot Turbo)
+     */
+    function buildPlayerCar(carSpec) {
+      if (playerCarGroup) {
+        scene.remove(playerCarGroup);
+      }
+      playerWheels = [];
+      playerCarGroup = new THREE.Group();
+
+      const bodyMat = new THREE.MeshStandardMaterial({
+        color: carSpec.colorHex,
+        metalness: 0.45,
+        roughness: 0.22
+      });
+      const accentMat = new THREE.MeshStandardMaterial({
+        color: carSpec.accentHex,
+        metalness: 0.3,
+        roughness: 0.3
+      });
+      const glassMat = new THREE.MeshStandardMaterial({
+        color: 0x0f172a,
+        metalness: 0.9,
+        roughness: 0.1
+      });
+
+      // Sasis Bawah Sport
+      const lowerBody = new THREE.Mesh(new THREE.BoxGeometry(1.95, 0.52, 4.1), bodyMat);
+      lowerBody.position.y = 0.56;
+      lowerBody.castShadow = true;
+      playerCarGroup.add(lowerBody);
+
+      // Kap Depan Aerodinamis (Miring)
+      const hood = new THREE.Mesh(new THREE.BoxGeometry(1.82, 0.24, 1.35), accentMat);
+      hood.position.set(0, 0.84, -1.15);
+      hood.rotation.x = 0.08;
+      playerCarGroup.add(hood);
+
+      // Kabin Kokpit Kaca Gelap
+      const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.52, 1.85), glassMat);
+      cabin.position.set(0, 1.04, 0.15);
+      cabin.castShadow = true;
+      playerCarGroup.add(cabin);
+
+      // Atap Mobil
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(1.44, 0.1, 1.25), bodyMat);
+      roof.position.set(0, 1.31, 0.22);
+      playerCarGroup.add(roof);
+
+      // Spoiler Belakang Sport (Sayap Belakang)
+      const wingLeft = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.35, 0.28), bodyMat);
+      wingLeft.position.set(-0.72, 0.98, 1.75);
+      playerCarGroup.add(wingLeft);
+
+      const wingRight = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.35, 0.28), bodyMat);
+      wingRight.position.set(0.72, 0.98, 1.75);
+      playerCarGroup.add(wingRight);
+
+      const spoilerBlade = new THREE.Mesh(new THREE.BoxGeometry(1.92, 0.1, 0.38), accentMat);
+      spoilerBlade.position.set(0, 1.16, 1.78);
+      spoilerBlade.rotation.x = -0.12;
+      playerCarGroup.add(spoilerBlade);
+
+      // Lampu Depan LED
+      const headLightMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+      const hlLeft = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.14, 0.1), headLightMat);
+      hlLeft.position.set(-0.65, 0.62, -2.06);
+      playerCarGroup.add(hlLeft);
+
+      const hlRight = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.14, 0.1), headLightMat);
+      hlRight.position.set(0.65, 0.62, -2.06);
+      playerCarGroup.add(hlRight);
+
+      // Lampu Belakang Merah
+      const tailLightMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
+      const tlLeft = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.14, 0.1), tailLightMat);
+      tlLeft.position.set(-0.62, 0.65, 2.06);
+      playerCarGroup.add(tlLeft);
+
+      const tlRight = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.14, 0.1), tailLightMat);
+      tlRight.position.set(0.62, 0.65, 2.06);
+      playerCarGroup.add(tlRight);
+
+      // Knalpot & Api Turbo (Terlihat saat Turbo Boost Aktif)
+      const flameGeo = new THREE.ConeGeometry(0.22, 1.3, 10);
+      flameGeo.rotateX(Math.PI / 2);
+      const flameMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+
+      turboFlameLeft = new THREE.Mesh(flameGeo, flameMat);
+      turboFlameLeft.position.set(-0.48, 0.42, 2.65);
+      turboFlameLeft.visible = false;
+      playerCarGroup.add(turboFlameLeft);
+
+      turboFlameRight = new THREE.Mesh(flameGeo, flameMat);
+      turboFlameRight.position.set(0.48, 0.42, 2.65);
+      turboFlameRight.visible = false;
+      playerCarGroup.add(turboFlameRight);
+
+      // 4 Roda
+      const wheelPositions = [
+        [-0.98, 0.42, -1.25],
+        [0.98, 0.42, -1.25],
+        [-0.98, 0.42, 1.25],
+        [0.98, 0.42, 1.25]
+      ];
+      wheelPositions.forEach((pos) => {
+        const w = createWheelMesh();
+        w.position.set(...pos);
+        playerCarGroup.add(w);
+        playerWheels.push(w);
+      });
+
+      playerCarGroup.position.set(0, 0, 0);
+      scene.add(playerCarGroup);
+    }
+
+    /**
+     * Membangun Model 3D Mobil Patroli Polisi Hitam-Putih dengan Sirine Merah-Biru Berkedip
+     */
+    function buildPoliceCar() {
+      policeCarGroup = new THREE.Group();
+      policeWheels = [];
+
+      const blackMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.4, roughness: 0.3 });
+      const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, metalness: 0.3, roughness: 0.3 });
+      const glassMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.8, roughness: 0.15 });
+
+      // Bodi Utama Hitam
+      const mainBody = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.58, 4.25), blackMat);
+      mainBody.position.y = 0.58;
+      mainBody.castShadow = true;
+      policeCarGroup.add(mainBody);
+
+      // Pintu Samping Putih Khas Mobil Patroli
+      const sideDoors = new THREE.Mesh(new THREE.BoxGeometry(2.04, 0.54, 1.85), whiteMat);
+      sideDoors.position.set(0, 0.59, 0.05);
+      policeCarGroup.add(sideDoors);
+
+      // Kabin Putih
+      const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.56, 2.0), glassMat);
+      cabin.position.set(0, 1.1, 0.1);
+      policeCarGroup.add(cabin);
+
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.12, 1.65), whiteMat);
+      roof.position.set(0, 1.4, 0.1);
+      policeCarGroup.add(roof);
+
+      // Bumper Depan (Push Bar Polisi)
+      const pushBar = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.45, 0.25), blackMat);
+      pushBar.position.set(0, 0.55, -2.2);
+      policeCarGroup.add(pushBar);
+
+      // Lightbar Sirine di Atap (Merah Kiri, Biru Kanan)
+      const barBase = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.1, 0.28), blackMat);
+      barBase.position.set(0, 1.5, 0.1);
+      policeCarGroup.add(barBase);
+
+      policeRedMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
+      const redBeacon = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.18, 0.24), policeRedMat);
+      redBeacon.position.set(-0.32, 1.6, 0.1);
+      policeCarGroup.add(redBeacon);
+
+      policeBlueMat = new THREE.MeshBasicMaterial({ color: 0x3b82f6 });
+      const blueBeacon = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.18, 0.24), policeBlueMat);
+      blueBeacon.position.set(0.32, 1.6, 0.1);
+      policeCarGroup.add(blueBeacon);
+
+      // PointLight Sirine yang Memancarkan Cahaya ke Jalan & Mobil Pemain
+      policeRedLight = new THREE.PointLight(0xef4444, 3.5, 16);
+      policeRedLight.position.set(-0.5, 2.2, -0.5);
+      policeCarGroup.add(policeRedLight);
+
+      policeBlueLight = new THREE.PointLight(0x3b82f6, 3.5, 16);
+      policeBlueLight.position.set(0.5, 2.2, -0.5);
+      policeCarGroup.add(policeBlueLight);
+
+      // Lampu Depan Sorot Polisi
+      const hlMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+      const hl1 = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.16, 0.1), hlMat);
+      hl1.position.set(-0.65, 0.65, -2.14);
+      policeCarGroup.add(hl1);
+
+      const hl2 = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.16, 0.1), hlMat);
+      hl2.position.set(0.65, 0.65, -2.14);
+      policeCarGroup.add(hl2);
+
+      // 4 Roda
+      const wheelPositions = [
+        [-1.0, 0.42, -1.3],
+        [1.0, 0.42, -1.3],
+        [-1.0, 0.42, 1.3],
+        [1.0, 0.42, 1.3]
+      ];
+      wheelPositions.forEach((pos) => {
+        const w = createWheelMesh();
+        w.position.set(...pos);
+        policeCarGroup.add(w);
+        policeWheels.push(w);
+      });
+
+      policeCarGroup.position.set(0, 0, 6.2);
+      scene.add(policeCarGroup);
+    }
+
+    /**
+     * =========================================================================
+     * 5. RINTANGAN JALAN & GERBANG KUIS EDUKASI BULU TANGKIS
+     * =========================================================================
+     */
+    function createBarrierMesh() {
+      const group = new THREE.Group();
+      // Papan Barikade Merah-Putih
+      const board = new THREE.Mesh(
+        new THREE.BoxGeometry(2.4, 0.85, 0.35),
+        new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.4 })
+      );
+      board.position.y = 0.85;
+      board.castShadow = true;
+      group.add(board);
+
+      const stripe = new THREE.Mesh(
+        new THREE.BoxGeometry(2.44, 0.32, 0.38),
+        new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.4 })
+      );
+      stripe.position.y = 0.85;
+      group.add(stripe);
+
+      // Kaki Penyangga Barikade
+      const legGeo = new THREE.BoxGeometry(0.2, 0.9, 0.45);
+      const legMat = new THREE.MeshLambertMaterial({ color: 0x334155 });
+      const legL = new THREE.Mesh(legGeo, legMat);
+      legL.position.set(-0.95, 0.45, 0);
+      group.add(legL);
+
+      const legR = new THREE.Mesh(legGeo, legMat);
+      legR.position.set(0.95, 0.45, 0);
+      group.add(legR);
+
+      return group;
+    }
+
+    function createConeMesh() {
+      const group = new THREE.Group();
+      const base = new THREE.Mesh(
+        new THREE.BoxGeometry(0.9, 0.12, 0.9),
+        new THREE.MeshLambertMaterial({ color: 0x1e293b })
+      );
+      base.position.y = 0.06;
+      group.add(base);
+
+      const cone = new THREE.Mesh(
+        new THREE.ConeGeometry(0.38, 1.15, 16),
+        new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.35 })
+      );
+      cone.position.y = 0.65;
+      cone.castShadow = true;
+      group.add(cone);
+
+      const ring = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.21, 0.27, 0.25, 16),
+        new THREE.MeshBasicMaterial({ color: 0xffffff })
+      );
+      ring.position.y = 0.72;
+      group.add(ring);
+
+      return group;
+    }
+
+    function createQuizGateMesh() {
+      const group = new THREE.Group();
+
+      // Kubus Pertanyaan Edukasi Emas-Biru Bercahaya
+      const box = new THREE.Mesh(
+        new THREE.BoxGeometry(1.55, 1.55, 1.55),
+        new THREE.MeshStandardMaterial({
+          color: 0xfbbf24,
+          emissive: 0xd97706,
+          emissiveIntensity: 0.45,
+          metalness: 0.3,
+          roughness: 0.2
+        })
+      );
+      box.position.y = 1.25;
+      box.castShadow = true;
+      group.add(box);
+
+      // Cincin Energi Biru Mengelilingi Kotak Kuis
+      const ring = new THREE.Mesh(
+        new THREE.TorusGeometry(1.25, 0.09, 10, 28),
+        new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
+      );
+      ring.position.y = 1.25;
+      group.add(ring);
+
+      group.userData = { box, ring };
+      return group;
+    }
+
+    function clearAllObstacles() {
+      activeObstacles.forEach((obs) => scene.remove(obs.mesh));
+      activeObstacles = [];
+      if (finishLineMesh) {
+        scene.remove(finishLineMesh);
+        finishLineMesh = null;
+      }
+    }
+
+    function spawnWave(zPos) {
+      spawnCounter++;
+      // Setiap gelombang ke-3 selalu memunculkan Kotak Pertanyaan Edukasi Bulu Tangkis
+      const isQuizWave = (spawnCounter % 3 === 0);
+
+      if (isQuizWave) {
+        const quizLane = Math.floor(Math.random() * 3);
+        const qMesh = createQuizGateMesh();
+        qMesh.position.set(LANE_X[quizLane], 0, zPos);
+        scene.add(qMesh);
+        activeObstacles.push({ mesh: qMesh, type: 'quiz', lane: quizLane, hit: false });
+
+        // Tambahkan 1 kerucut di jalur lain sebagai variasi
+        const otherLane = (quizLane + 1) % 3;
+        const cMesh = createConeMesh();
+        cMesh.position.set(LANE_X[otherLane], 0, zPos - 4);
+        scene.add(cMesh);
+        activeObstacles.push({ mesh: cMesh, type: 'cone', lane: otherLane, hit: false });
+      } else {
+        // Munculkan 1 atau 2 rintangan (selalu menyisakan minimal 1 jalur kosong!)
+        const lanes = [0, 1, 2];
+        // Acak urutan jalur
+        lanes.sort(() => Math.random() - 0.5);
+        const obstacleCount = Math.random() > 0.45 ? 2 : 1;
+
+        for (let i = 0; i < obstacleCount; i++) {
+          const lane = lanes[i];
+          const isBarrier = Math.random() > 0.45;
+          const mesh = isBarrier ? createBarrierMesh() : createConeMesh();
+          mesh.position.set(LANE_X[lane], 0, zPos);
+          scene.add(mesh);
+          activeObstacles.push({
+            mesh,
+            type: isBarrier ? 'barrier' : 'cone',
+            lane,
+            hit: false
+          });
+        }
+      }
+    }
+
+    function spawnFinishBanner(zPos) {
+      const group = new THREE.Group();
+      // Tiang Kiri & Kanan
+      const poleGeo = new THREE.CylinderGeometry(0.22, 0.22, 5.5, 12);
+      const poleMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.6 });
+      const poleL = new THREE.Mesh(poleGeo, poleMat);
+      poleL.position.set(-5.8, 2.75, 0);
+      group.add(poleL);
+
+      const poleR = new THREE.Mesh(poleGeo, poleMat);
+      poleR.position.set(5.8, 2.75, 0);
+      group.add(poleR);
+
+      // Spanduk Atas Finis
+      const banner = new THREE.Mesh(
+        new THREE.BoxGeometry(12.2, 1.3, 0.4),
+        new THREE.MeshStandardMaterial({ color: 0x10b981, emissive: 0x059669, emissiveIntensity: 0.3 })
+      );
+      banner.position.set(0, 5.0, 0);
+      group.add(banner);
+
+      // Garis Kotak-Kotak Putih di Aspal
+      const line = new THREE.Mesh(
+        new THREE.PlaneGeometry(11.4, 1.4),
+        new THREE.MeshBasicMaterial({ color: 0xffffff })
+      );
+      line.rotation.x = -Math.PI / 2;
+      line.position.set(0, 0.03, 0);
+      group.add(line);
+
+      group.position.set(0, 0, zPos);
+      scene.add(group);
+      finishLineMesh = group;
+    }
+
+    /**
+     * =========================================================================
+     * 6. NAVIGASI ANTAR SCENE (6 LAYAR SESUAI STORYBOARD)
+     * =========================================================================
+     */
+    function hideAllSceneOverlays() {
+      ['scene-splash', 'scene-garage', 'scene-hud', 'scene-quiz', 'scene-gameover', 'scene-victory'].forEach((id) => {
+        const el = document.getElementById(id);
+        el.classList.add('hidden');
+        el.classList.remove('flex');
+      });
+    }
+
+    function showSceneOverlay(id) {
+      hideAllSceneOverlays();
+      const el = document.getElementById(id);
+      el.classList.remove('hidden');
+      el.classList.add('flex');
+    }
+
+    // Scene 1: Splash Screen
+    function backToSplash() {
+      sound.stopSiren();
+      clearAllObstacles();
+      currentSceneState = 'SPLASH';
+      playerLane = 1;
+      playerCarGroup.position.set(0, 0, 0);
+      playerCarGroup.rotation.set(0, 0, 0);
+      policeCarGroup.position.set(0, 0, 5.8);
+      policeCarGroup.rotation.set(0, 0, 0);
+      turboFlameLeft.visible = false;
+      turboFlameRight.visible = false;
+      document.getElementById('screen-fx-overlay').className = 'fixed inset-0 pointer-events-none z-10';
+      showSceneOverlay('scene-splash');
+    }
+
+    // Scene 2: Garasi Pemilihan Mobil
+    function goToGarage() {
+      sound.init();
+      sound.playLaneSwitch();
+      sound.stopSiren();
+      clearAllObstacles();
+      currentSceneState = 'GARAGE';
+      playerCarGroup.position.set(0, 0, 0);
+      policeCarGroup.position.set(0, 0, 18); // Sembunyikan mobil polisi di belakang kamera saat di garasi
+      updateGarageUI();
+      showSceneOverlay('scene-garage');
+    }
+
+    function cycleCar(dir) {
+      sound.playLaneSwitch();
+      selectedCarIdx = (selectedCarIdx + dir + CAR_CATALOG.length) % CAR_CATALOG.length;
+      buildPlayerCar(CAR_CATALOG[selectedCarIdx]);
+      updateGarageUI();
+    }
+
+    function selectCarIndex(idx) {
+      sound.playLaneSwitch();
+      selectedCarIdx = idx;
+      buildPlayerCar(CAR_CATALOG[selectedCarIdx]);
+      updateGarageUI();
+    }
+
+    function updateGarageUI() {
+      const car = CAR_CATALOG[selectedCarIdx];
+      document.getElementById('car-badge').textContent = car.badge;
+      document.getElementById('car-name').textContent = car.name;
+      document.getElementById('car-desc').textContent = car.desc;
+
+      document.getElementById('stat-speed-text').textContent = car.speedStat + '%';
+      document.getElementById('stat-speed-bar').style.width = car.speedStat + '%';
+
+      document.getElementById('stat-handling-text').textContent = car.handlingStat + '%';
+      document.getElementById('stat-handling-bar').style.width = car.handlingStat + '%';
+
+      document.getElementById('stat-turbo-text').textContent = car.turboStat + '%';
+      document.getElementById('stat-turbo-bar').style.width = car.turboStat + '%';
+
+      [0, 1, 2].forEach((i) => {
+        const dot = document.getElementById(`dot-car-${i}`);
+        if (i === selectedCarIdx) {
+          dot.className = 'w-8 h-3 rounded-full bg-sky-400 transition-all';
+        } else {
+          dot.className = 'w-3 h-3 rounded-full bg-slate-600 transition-all';
+        }
+      });
+    }
+
+    // Scene 3: Mulai Gameplay Utama
+    function startGame() {
+      sound.init();
+      sound.playCorrectAndTurbo();
+      sound.startSiren();
+
+      clearAllObstacles();
+      buildPlayerCar(CAR_CATALOG[selectedCarIdx]);
+
+      // Reset Variabel Balapan
+      currentSceneState = 'PLAYING';
+      playerLane = 1;
+      score = 0;
+      distanceTraveled = 0;
+      policeDistance = 72; // Mulai dengan jarak cukup aman
+      turboTimer = 0;
+      slowTimer = 0;
+      shakeTimer = 0;
+      quizCount = 0;
+      quizCorrectCount = 0;
+      usedQuestionIndices = [];
+      spawnCounter = 0;
+      nextSpawnZ = -48;
+
+      playerCarGroup.position.set(0, 0, 0);
+      playerCarGroup.rotation.set(0, 0, 0);
+      policeCarGroup.position.set(0, 0, 5.5);
+      policeCarGroup.rotation.set(0, 0, 0);
+
+      // Pre-spawn beberapa rintangan awal di depan
+      for (let i = 0; i < 4; i++) {
+        spawnWave(nextSpawnZ);
+        nextSpawnZ -= 36;
+      }
+
+      updateHUD();
+      showSceneOverlay('scene-hud');
+    }
+
+    // Scene 4: Pop-up Pertanyaan Edukasi Bulu Tangkis
+    function triggerBadmintonQuiz() {
+      currentSceneState = 'QUIZ';
+      sound.playQuizTrigger();
+      quizCount++;
+
+      // Pilih soal yang belum pernah keluar
+      if (usedQuestionIndices.length >= BADMINTON_QUESTIONS.length) {
+        usedQuestionIndices = [];
+      }
+      let qIdx;
+      do {
+        qIdx = Math.floor(Math.random() * BADMINTON_QUESTIONS.length);
+      } while (usedQuestionIndices.includes(qIdx));
+      usedQuestionIndices.push(qIdx);
+
+      currentQuestion = BADMINTON_QUESTIONS[qIdx];
+
+      // Isi UI Modal Kuis
+      document.getElementById('quiz-number-badge').textContent = `Kuis #${quizCount}`;
+      document.getElementById('quiz-question-text').textContent = currentQuestion.q;
+
+      const feedbackBox = document.getElementById('quiz-feedback-box');
+      feedbackBox.classList.add('hidden');
+
+      const optionsContainer = document.getElementById('quiz-options-container');
+      optionsContainer.innerHTML = '';
+
+      const letters = ['A', 'B', 'C', 'D'];
+      currentQuestion.options.forEach((optText, idx) => {
+        const btn = document.createElement('button');
+        btn.className = 'btn-arcade w-full text-left bg-slate-800 hover:bg-sky-500/20 border-2 border-slate-600 hover:border-sky-400 rounded-2xl px-4 py-3 text-sm sm:text-base font-bold text-white flex items-center gap-3 transition-all';
+        btn.innerHTML = `
+          <span class="w-8 h-8 rounded-xl bg-slate-700 text-amber-300 font-game flex items-center justify-center shrink-0">${letters[idx]}</span>
+          <span>${optText}</span>
+        `;
+        btn.onclick = () => submitQuizAnswer(idx, btn);
+        optionsContainer.appendChild(btn);
+      });
+
+      showSceneOverlay('scene-quiz');
+    }
+
+    function submitQuizAnswer(selectedIdx, clickedBtn) {
+      const optionsContainer = document.getElementById('quiz-options-container');
+      const allButtons = optionsContainer.querySelectorAll('button');
+      allButtons.forEach((b) => (b.disabled = true));
+
+      const isCorrect = selectedIdx === currentQuestion.correct;
+      const feedbackBox = document.getElementById('quiz-feedback-box');
+      const feedbackTitle = document.getElementById('quiz-feedback-title');
+      const feedbackExp = document.getElementById('quiz-feedback-explanation');
+
+      // Warnai tombol jawaban benar & salah
+      allButtons[currentQuestion.correct].classList.remove('bg-slate-800', 'border-slate-600');
+      allButtons[currentQuestion.correct].classList.add('bg-emerald-500/30', 'border-emerald-400', 'text-emerald-200');
+
+      if (isCorrect) {
+        sound.playCorrectAndTurbo();
+        quizCorrectCount++;
+        score += 100;
+        turboTimer = 4.2; // Aktifkan Turbo selama 4.2 detik
+        policeDistance = Math.min(100, policeDistance + 24); // Menjauh dari polisi!
+
+        feedbackBox.className = 'mt-4 p-4 rounded-2xl border-2 bg-emerald-950/80 border-emerald-400';
+        feedbackTitle.innerHTML = '<span>🔥</span> <span class="text-emerald-300">BENAR! +100 SKOR & TURBO AKTIF!</span>';
+      } else {
+        sound.playWrong();
+        clickedBtn.classList.remove('bg-slate-800', 'border-slate-600');
+        clickedBtn.classList.add('bg-rose-500/30', 'border-rose-400', 'text-rose-200');
+
+        slowTimer = 2.2; // Melambat sementara
+        policeDistance = Math.max(8, policeDistance - 16); // Polisi mendekat!
+
+        feedbackBox.className = 'mt-4 p-4 rounded-2xl border-2 bg-rose-950/80 border-rose-400';
+        feedbackTitle.innerHTML = '<span>⚠️</span> <span class="text-rose-300">KURANG TEPAT! POLISI MENDEKAT!</span>';
+      }
+
+      feedbackExp.textContent = currentQuestion.explanation;
+      feedbackBox.classList.remove('hidden');
+      updateHUD();
+    }
+
+    function resumeAfterQuiz() {
+      currentSceneState = 'PLAYING';
+      showSceneOverlay('scene-hud');
+      if (turboTimer > 0) {
+        showHudToast('🔥 TURBO BOOST AKTIF! MELESAT!', 'bg-amber-400 text-slate-950 border-white');
+      } else {
+        showHudToast('⚠️ WASPADA! POLISI MENGEJAR!', 'bg-rose-600 text-white border-rose-200');
+      }
+    }
+
+    // Scene 5: Game Over (Tertangkap Polisi)
+    function triggerGameOver() {
+      currentSceneState = 'GAMEOVER';
+      sound.stopSiren();
+      sound.playGameOver();
+      turboFlameLeft.visible = false;
+      turboFlameRight.visible = false;
+
+      document.getElementById('go-score').textContent = score;
+      document.getElementById('go-distance').textContent = Math.floor(distanceTraveled) + 'm';
+      document.getElementById('go-quiz').textContent = `${quizCorrectCount}/${quizCount}`;
+
+      showSceneOverlay('scene-gameover');
+    }
+
+    // Scene 6: Kemenangan / Garis Finis
+    function triggerVictory() {
+      currentSceneState = 'VICTORY';
+      sound.stopSiren();
+      sound.playVictory();
+      turboFlameLeft.visible = false;
+      turboFlameRight.visible = false;
+
+      // Bonus skor karena berhasil finis
+      score += 250;
+      const accuracy = quizCount > 0 ? Math.round((quizCorrectCount / quizCount) * 100) : 100;
+
+      document.getElementById('win-score').textContent = score;
+      document.getElementById('win-quiz').textContent = `${quizCorrectCount}/${quizCount}`;
+      document.getElementById('win-accuracy').textContent = `${accuracy}%`;
+
+      launchConfetti();
+      showSceneOverlay('scene-victory');
+    }
+
+    function launchConfetti() {
+      const container = document.getElementById('confetti-container');
+      container.innerHTML = '';
+      const colors = ['#fbbf24', '#38bdf8', '#34d399', '#f472b6', '#a78bfa', '#ef4444'];
+      for (let i = 0; i < 65; i++) {
+        const piece = document.createElement('div');
+        piece.className = 'confetti-piece rounded-sm';
+        piece.style.left = Math.random() * 100 + 'vw';
+        piece.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+        piece.style.animationDuration = (2.2 + Math.random() * 2.5) + 's';
+        piece.style.animationDelay = (Math.random() * 1.2) + 's';
+        container.appendChild(piece);
+      }
+    }
+
+    /**
+     * =========================================================================
+     * 7. KONTROL INPUT PEMAIN & UI HELPER
+     * =========================================================================
+     */
+    function movePlayerLane(delta) {
+      if (currentSceneState !== 'PLAYING') return;
+      const target = Math.max(0, Math.min(2, playerLane + delta));
+      if (target !== playerLane) {
+        playerLane = target;
+        sound.playLaneSwitch();
+      }
+    }
+
+    function setupInputs() {
+      window.addEventListener('keydown', (e) => {
+        if (currentSceneState === 'PLAYING') {
+          if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
+            movePlayerLane(-1);
+          } else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
+            movePlayerLane(1);
+          }
+        } else if (currentSceneState === 'GARAGE') {
+          if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') cycleCar(-1);
+          if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') cycleCar(1);
+          if (e.key === 'Enter') startGame();
+        }
+      });
+
+      // Dukungan Gesture Swipe pada Layar Sentuh
+      let touchStartX = 0;
+      window.addEventListener('touchstart', (e) => {
+        touchStartX = e.changedTouches[0].screenX;
+      }, { passive: true });
+
+      window.addEventListener('touchend', (e) => {
+        if (currentSceneState !== 'PLAYING') return;
+        const diffX = e.changedTouches[0].screenX - touchStartX;
+        if (Math.abs(diffX) > 38) {
+          movePlayerLane(diffX > 0 ? 1 : -1);
+        }
+      }, { passive: true });
+    }
+
+    function toggleAudio() {
+      const isMuted = sound.toggleMute();
+      document.getElementById('icon-sound-on').classList.toggle('hidden', isMuted);
+      document.getElementById('icon-sound-off').classList.toggle('hidden', !isMuted);
+      if (!isMuted && currentSceneState === 'PLAYING') {
+        sound.startSiren();
+      }
+    }
+
+    function toggleHowToModal(show) {
+      const modal = document.getElementById('modal-howto');
+      if (show) {
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      } else {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+    }
+
+    let toastTimeout = null;
+    function showHudToast(text, colorClasses) {
+      const toast = document.getElementById('hud-toast');
+      toast.textContent = text;
+      toast.className = `mt-3 mx-auto w-fit px-5 py-2 rounded-2xl font-game text-base sm:text-xl font-bold shadow-2xl border-2 transition-all duration-300 opacity-100 scale-100 ${colorClasses}`;
+      if (toastTimeout) clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        toast.classList.remove('opacity-100', 'scale-100');
+        toast.classList.add('opacity-0', 'scale-90');
+      }, 2200);
+    }
+
+    function updateHUD() {
+      document.getElementById('hud-score').textContent = score;
+      const clampedDist = Math.min(TARGET_DISTANCE, Math.floor(distanceTraveled));
+      document.getElementById('hud-distance-text').textContent = `${clampedDist} / ${TARGET_DISTANCE}m`;
+      document.getElementById('hud-distance-bar').style.width = `${(clampedDist / TARGET_DISTANCE) * 100}%`;
+
+      const pPct = Math.max(0, Math.min(100, Math.round(policeDistance)));
+      document.getElementById('hud-police-bar').style.width = `${pPct}%`;
+
+      const statusLabel = document.getElementById('hud-police-status');
+      const fxOverlay = document.getElementById('screen-fx-overlay');
+
+      if (pPct > 55) {
+        statusLabel.textContent = `AMAN (${pPct}%)`;
+        statusLabel.className = 'text-emerald-400 font-extrabold';
+        fxOverlay.classList.remove('danger-screen');
+      } else if (pPct > 28) {
+        statusLabel.textContent = `MENDEKAT (${pPct}%)`;
+        statusLabel.className = 'text-amber-400 font-extrabold';
+        fxOverlay.classList.remove('danger-screen');
+      } else {
+        statusLabel.textContent = `BAHAYA! (${pPct}%)`;
+        statusLabel.className = 'text-rose-400 font-extrabold animate-pulse';
+        fxOverlay.classList.add('danger-screen');
+      }
+    }
+
+    function onWindowResize() {
+      if (!camera || !renderer) return;
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    }
+
+    /**
+     * =========================================================================
+     * 8. LOOP ANIMASI UTAMA (UPDATE PER FRAME)
+     * =========================================================================
+     */
+    function animate() {
+      requestAnimationFrame(animate);
+
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const elapsed = clock.getElapsedTime();
+
+      // Animasi Sirine Polisi Merah-Biru Berkedip Bergantian di Semua Scene
+      const sirenFlash = Math.sin(elapsed * 14) > 0;
+      if (policeRedLight && policeBlueLight) {
+        policeRedLight.intensity = sirenFlash ? 4.5 : 0.2;
+        policeBlueLight.intensity = sirenFlash ? 0.2 : 4.5;
+        policeRedMat.color.setHex(sirenFlash ? 0xff2a2a : 0x450a0a);
+        policeBlueMat.color.setHex(sirenFlash ? 0x172554 : 0x3b82f6);
+      }
+
+      // -----------------------------------------------------------------------
+      // LOGIKA PER SCENE
+      // -----------------------------------------------------------------------
+      if (currentSceneState === 'SPLASH') {
+        // Scene 1: Mobil sport biru melaju dikejar mobil polisi di jalan raya 3D dinamis
+        const demoSpeed = 32;
+        scrollWorld(demoSpeed, dt);
+        spinWheels(demoSpeed, dt);
+
+        // Gerakan bergelombang halus di jalan
+        playerCarGroup.position.x = Math.sin(elapsed * 1.3) * 2.2;
+        playerCarGroup.rotation.z = -Math.cos(elapsed * 1.3) * 0.05;
+
+        policeCarGroup.position.x = Math.sin(elapsed * 1.3 - 0.5) * 2.2;
+        policeCarGroup.position.z = 5.4 + Math.sin(elapsed * 2.5) * 0.6;
+        policeCarGroup.rotation.z = -Math.cos(elapsed * 1.3 - 0.5) * 0.06;
+
+        // Kamera sinematik menyamping-belakang
+        camera.position.lerp(new THREE.Vector3(3.8, 4.4, 10.5), 4 * dt);
+        camera.lookAt(0, 1.1, -3);
+
+      } else if (currentSceneState === 'GARAGE') {
+        // Scene 2: Garasi 3D interaktif memutar mobil pilihan di tengah layar
+        playerCarGroup.position.lerp(new THREE.Vector3(0, 0, 0), 6 * dt);
+        playerCarGroup.rotation.y += 0.85 * dt;
+        playerCarGroup.rotation.z = 0;
+
+        camera.position.lerp(new THREE.Vector3(0, 3.1, 6.4), 5 * dt);
+        camera.lookAt(0, 0.85, 0);
+
+      } else if (currentSceneState === 'PLAYING') {
+        // Scene 3: Gameplay Utama Balapan & Kejar-kejaran
+        const carSpec = CAR_CATALOG[selectedCarIdx];
+
+        // Hitung kecepatan aktual (Base + Turbo - Slow)
+        let currentSpeed = carSpec.baseSpeed;
+        if (turboTimer > 0) {
+          turboTimer -= dt;
+          currentSpeed += carSpec.turboBonus;
+          turboFlameLeft.visible = true;
+          turboFlameRight.visible = true;
+          turboFlameLeft.scale.setScalar(0.85 + Math.random() * 0.45);
+          turboFlameRight.scale.setScalar(0.85 + Math.random() * 0.45);
+        } else {
+          turboFlameLeft.visible = false;
+          turboFlameRight.visible = false;
+        }
+
+        if (slowTimer > 0) {
+          slowTimer -= dt;
+          currentSpeed *= 0.62;
+        }
+
+        // Gerakkan dunia & putar roda
+        scrollWorld(currentSpeed, dt);
+        spinWheels(currentSpeed, dt);
+
+        // Tambah jarak tempuh & skor pasif
+        distanceTraveled += currentSpeed * dt * 0.55;
+        score += Math.floor(currentSpeed * dt * 0.4);
+
+        // Polisi perlahan mengejar (semakin jauh jaraknya saat pemain turbo, semakin dekat saat pelan)
+        if (turboTimer <= 0) {
+          policeDistance -= (slowTimer > 0 ? 7.5 : 2.3) * dt;
+        }
+
+        // Perpindahan jalur mulus mobil pemain
+        const targetX = LANE_X[playerLane];
+        const prevX = playerCarGroup.position.x;
+        playerCarGroup.position.x = THREE.MathUtils.lerp(prevX, targetX, carSpec.laneLerpSpeed * dt);
+        const tilt = (prevX - playerCarGroup.position.x) * 0.25;
+        playerCarGroup.rotation.z = THREE.MathUtils.clamp(tilt, -0.22, 0.22);
+        playerCarGroup.rotation.y = THREE.MathUtils.clamp(tilt * 0.5, -0.15, 0.15);
+
+        // Posisi & AI pengejaran mobil polisi di belakang pemain
+        const desiredPoliceZ = 3.6 + (policeDistance / 100) * 6.5; // Semakin kecil policeDistance, semakin menempel!
+        policeCarGroup.position.z = THREE.MathUtils.lerp(policeCarGroup.position.z, desiredPoliceZ, 4 * dt);
+        policeCarGroup.position.x = THREE.MathUtils.lerp(
+          policeCarGroup.position.x,
+          playerCarGroup.position.x + Math.sin(elapsed * 4) * 0.35,
+          5.5 * dt
+        );
+        policeCarGroup.rotation.z = (policeCarGroup.position.x - playerCarGroup.position.x) * -0.08;
+
+        // Update Rintangan & Gerbang Kuis
+        updateObstaclesAndCollisions(currentSpeed, dt, elapsed);
+
+        // Spawning gelombang rintangan baru
+        nextSpawnZ += currentSpeed * dt;
+        if (nextSpawnZ >= -135 && distanceTraveled < TARGET_DISTANCE - 90) {
+          spawnWave(-175);
+          nextSpawnZ = -175;
+        }
+
+        // Munculkan garis finis menjelang 1000m
+        if (distanceTraveled >= TARGET_DISTANCE - 75 && !finishLineMesh) {
+          spawnFinishBanner(-155);
+        }
+        if (finishLineMesh) {
+          finishLineMesh.position.z += currentSpeed * dt;
+        }
+
+        // Kamera Third-Person Chase dengan efek FOV dinamis saat Turbo & Shake saat tabrakan
+        const targetFov = turboTimer > 0 ? 72 : 60;
+        camera.fov = THREE.MathUtils.lerp(camera.fov, targetFov, 5 * dt);
+        camera.updateProjectionMatrix();
+
+        let shakeX = 0, shakeY = 0;
+        if (shakeTimer > 0) {
+          shakeTimer -= dt;
+          shakeX = (Math.random() - 0.5) * 0.45;
+          shakeY = (Math.random() - 0.5) * 0.45;
+        }
+
+        camera.position.lerp(
+          new THREE.Vector3(playerCarGroup.position.x * 0.55 + shakeX, 5.8 + shakeY, 10.6),
+          7 * dt
+        );
+        camera.lookAt(playerCarGroup.position.x * 0.4, 1.1, -6);
+
+        updateHUD();
+
+        // Cek Kondisi Kalah (Tertangkap Polisi) atau Menang (Finis)
+        if (policeDistance <= 0) {
+          triggerGameOver();
+        } else if (distanceTraveled >= TARGET_DISTANCE) {
+          triggerVictory();
+        }
+
+      } else if (currentSceneState === 'GAMEOVER') {
+        // Scene 5: Animasi mobil polisi mengepung di samping mobil pemain
+        policeCarGroup.position.lerp(new THREE.Vector3(playerCarGroup.position.x + 1.8, 0, 1.2), 4 * dt);
+        policeCarGroup.rotation.y = THREE.MathUtils.lerp(policeCarGroup.rotation.y, 0.35, 4 * dt);
+        camera.position.lerp(new THREE.Vector3(playerCarGroup.position.x + 4.5, 4.5, 7.5), 3 * dt);
+        camera.lookAt(playerCarGroup.position.x, 0.8, 0);
+
+      } else if (currentSceneState === 'VICTORY') {
+        // Scene 6: Perayaan di garis finis
+        spinWheels(25, dt);
+        camera.position.lerp(new THREE.Vector3(Math.sin(elapsed) * 4.5, 4.2, 8.2), 3 * dt);
+        camera.lookAt(playerCarGroup.position.x, 1.0, 0);
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    function scrollWorld(speed, dt) {
+      const deltaZ = speed * dt;
+      roadLines.forEach((line) => {
+        line.position.z += deltaZ;
+        if (line.position.z > 22) {
+          line.position.z -= 240;
+        }
+      });
+
+      sceneryObjects.forEach((obj) => {
+        obj.position.z += deltaZ;
+        if (obj.position.z > 22) {
+          obj.position.z -= 238;
+        }
+      });
+    }
+
+    function spinWheels(speed, dt) {
+      const rotAmount = speed * dt * 1.4;
+      playerWheels.forEach((w) => (w.rotation.x -= rotAmount));
+      policeWheels.forEach((w) => (w.rotation.x -= rotAmount));
+    }
+
+    function updateObstaclesAndCollisions(speed, dt, elapsed) {
+      const playerX = playerCarGroup.position.x;
+
+      for (let i = activeObstacles.length - 1; i >= 0; i--) {
+        const obs = activeObstacles[i];
+        obs.mesh.position.z += speed * dt;
+
+        // Animasi berputar untuk Kotak Kuis Edukasi
+        if (obs.type === 'quiz' && obs.mesh.userData.box) {
+          obs.mesh.userData.box.rotation.y = elapsed * 2.4;
+          obs.mesh.userData.ring.rotation.z = -elapsed * 3.0;
+          obs.mesh.userData.box.position.y = 1.25 + Math.sin(elapsed * 4) * 0.18;
+        }
+
+        // Deteksi Tabrakan (AABB sederhana pada sumbu X & Z)
+        if (!obs.hit) {
+          const dz = Math.abs(obs.mesh.position.z - playerCarGroup.position.z);
+          const dx = Math.abs(obs.mesh.position.x - playerX);
+
+          if (dz < 2.1 && dx < 1.25) {
+            obs.hit = true;
+
+            if (obs.type === 'quiz') {
+              // Hapus kotak kuis & tampilkan Scene 4 (Pop-up Kuis Bulu Tangkis)
+              scene.remove(obs.mesh);
+              activeObstacles.splice(i, 1);
+              triggerBadmintonQuiz();
+              return;
+            } else {
+              // Tabrak Barikade / Kerucut!
+              sound.playCrash();
+              shakeTimer = 0.4;
+              slowTimer = 1.6;
+              turboTimer = 0; // Batalkan turbo jika menabrak
+              policeDistance = Math.max(0, policeDistance - 18);
+
+              // Efek visual rintangan terpental
+              obs.mesh.position.y += 1.2;
+              obs.mesh.rotation.x = 0.8;
+
+              showHudToast('💥 TABRAKAN! POLISI SEMAKIN DEKAT!', 'bg-rose-600 text-white border-rose-200');
+            }
+          }
+        }
+
+        // Hapus objek yang sudah lewat jauh di belakang kamera
+        if (obs.mesh.position.z > 18) {
+          scene.remove(obs.mesh);
+          activeObstacles.splice(i, 1);
+        }
+      }
+    }
+
+    // Jalankan inisialisasi setelah window selesai dimuat
+    window.onload = function () {
+      initThreeJS();
+      animate();
+    };
+  </script>
+</body>
+</html>
